@@ -5,28 +5,26 @@ export function findNearest(
   filename: string,
   start: string | undefined
 ): string {
-  let pathSegments: string[] = [];
+  let dir: string;
+  const mainPath = require.main?.path;
   if (typeof start === "string") {
-    if (start[start.length - 1] !== path.sep) {
-      start += path.sep;
-    }
-    start = path.normalize(start);
-    pathSegments = start.split(path.sep);
-  } else if (require.main?.path) {
-    pathSegments = require.main?.path.split(path.sep);
-  }
-  if (!pathSegments.length) {
-    throw new Error(filename + " not found in path");
-  }
-  // remove trailing '' element
-  pathSegments.pop();
-  let dir = pathSegments.join(path.sep);
-  let fullPath = path.join(dir, filename);
-  if (fs.existsSync(fullPath)) {
-    return path.normalize(fullPath);
+    dir = path.normalize(start);
+  } else if (mainPath) {
+    dir = path.normalize(mainPath);
   } else {
-    // pop current dir, recurse one dir closer to root
-    pathSegments.pop();
-    return findNearest(filename, pathSegments.join(path.sep));
+    dir = process.cwd();
   }
+  let fullPath = path.join(dir, filename);
+  while (true) {
+    if (fs.existsSync(fullPath)) {
+      return path.normalize(fullPath);
+    }
+    const parent = path.dirname(dir);
+    if (parent === dir) {
+      break;
+    }
+    dir = parent;
+    fullPath = path.join(dir, filename);
+  }
+  throw new Error(filename + " not found in path");
 }
